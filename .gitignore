@@ -1,0 +1,20 @@
+# зависимости
+node_modules/
+
+# билды
+dist/
+*.tsbuildinfo
+
+# секреты и env
+.env
+.env.*
+!.env.example
+
+# база SQLite
+*.db
+*.db-journal
+
+# логи и ОС
+*.log
+.DS_Store
+Thumbs.db
