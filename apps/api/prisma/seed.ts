@@ -40,7 +40,6 @@ const exercises = [
   },
 ];
 
-// типы для тренировок-плейсхолдеров
 type WorkoutExerciseSeed = {
   exerciseSlug: string;
   sets: number;
@@ -108,8 +107,40 @@ const workouts: WorkoutSeed[] = [
   },
 ];
 
+type ProgramDaySeed = {
+  dayNumber: number;
+  workoutSlug?: string;
+  isRest?: boolean;
+};
+type ProgramSeed = {
+  slug: string;
+  title: string;
+  description: string;
+  minPullups: number;
+  maxPullups: number;
+  days: ProgramDaySeed[];
+};
+
+const programs: ProgramSeed[] = [
+  {
+    slug: 'beginner-0',
+    title: 'Старт с нуля',
+    description: 'Для тех, кто пока не может подтянуться ни разу.',
+    minPullups: 0,
+    maxPullups: 0,
+    days: [
+      { dayNumber: 1, workoutSlug: 'day-a-basics' },
+      { dayNumber: 2, isRest: true },
+      { dayNumber: 3, workoutSlug: 'day-b-volume' },
+      { dayNumber: 4, isRest: true },
+      { dayNumber: 5, workoutSlug: 'day-a-basics' },
+      { dayNumber: 6, isRest: true },
+    ],
+  },
+];
+
 async function main() {
-  // 1. упражнения (как раньше)
+  // 1. упражнения
   for (const ex of exercises) {
     await prisma.exercise.upsert({
       where: { slug: ex.slug },
@@ -118,14 +149,13 @@ async function main() {
     });
   }
 
-  // 2. карта slug -> id, чтобы связать тренировки с упражнениями
-  const all = await prisma.exercise.findMany();
-  const idBySlug = new Map(all.map((e) => [e.slug, e.id]));
+  // 2. тренировки (нужна карта slug упражнений -> id)
+  const allExercises = await prisma.exercise.findMany();
+  const exerciseIdBySlug = new Map(allExercises.map((e) => [e.slug, e.id]));
 
-  // 3. тренировки с вложенными упражнениями
   for (const w of workouts) {
     const links = w.exercises.map((we) => ({
-      exerciseId: idBySlug.get(we.exerciseSlug)!,
+      exerciseId: exerciseIdBySlug.get(we.exerciseSlug)!,
       sets: we.sets,
       reps: we.reps ?? null,
       durationSec: we.durationSec ?? null,
@@ -138,19 +168,50 @@ async function main() {
       update: {
         title: w.title,
         description: w.description,
-        exercises: { deleteMany: {}, create: links }, // пересоздаём связи
+        exercises: { deleteMany: {}, create: links },
       },
       create: {
         slug: w.slug,
         title: w.title,
         description: w.description,
-        exercises: { create: links }, // вложенная запись
+        exercises: { create: links },
+      },
+    });
+  }
+
+  // 3. программы (нужна карта slug тренировок -> id)
+  const allWorkouts = await prisma.workout.findMany();
+  const workoutIdBySlug = new Map(allWorkouts.map((w) => [w.slug, w.id]));
+
+  for (const p of programs) {
+    const days = p.days.map((d) => ({
+      dayNumber: d.dayNumber,
+      isRest: d.isRest ?? false,
+      workoutId: d.workoutSlug ? workoutIdBySlug.get(d.workoutSlug)! : null,
+    }));
+
+    await prisma.program.upsert({
+      where: { slug: p.slug },
+      update: {
+        title: p.title,
+        description: p.description,
+        minPullups: p.minPullups,
+        maxPullups: p.maxPullups,
+        workouts: { deleteMany: {}, create: days },
+      },
+      create: {
+        slug: p.slug,
+        title: p.title,
+        description: p.description,
+        minPullups: p.minPullups,
+        maxPullups: p.maxPullups,
+        workouts: { create: days },
       },
     });
   }
 
   console.log(
-    `Seeded ${exercises.length} exercises, ${workouts.length} workouts`,
+    `Seeded ${exercises.length} exercises, ${workouts.length} workouts, ${programs.length} programs`,
   );
 }
 

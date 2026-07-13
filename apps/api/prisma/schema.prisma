@@ -16,6 +16,17 @@ model User {
   firstName String
   username String?
   createdAt DateTime @default(now())
+
+  // онбординг (заполняется не сразу — поэтому всё опционально)
+  heightCm Int?
+  weightKg Int?
+  age Int?
+  gender String?
+  maxPullups Int?
+
+  userProgram UserProgram?
+
+  sessions WorkoutSession[]
 }
 
 model Exercise {
@@ -36,6 +47,7 @@ model Workout {
   title String
   description String?
   exercises WorkoutExercise[]
+  programWorkouts ProgramWorkout[]
   createdAt DateTime @default(now())
 }
 
@@ -53,4 +65,80 @@ model WorkoutExercise {
   durationSec Int?
   restSec Int @default(60)
   order  Int
+
+  setResults SetResult[]
+}
+
+model Program {
+  id String @id @default(cuid())
+  slug String @unique
+  title String 
+  description String
+  minPullups Int
+  maxPullups Int
+  workouts ProgramWorkout[]
+  createdAt DateTime @default(now())
+
+  userPrograms UserProgram[]
+}
+
+model ProgramWorkout {
+  id String @id @default(cuid())
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+  programId String
+
+  workout Workout? @relation(fields: [workoutId], references: [id], onDelete: SetNull)
+  workoutId String?
+
+  dayNumber Int
+  isRest Boolean @default(false)
+
+  @@unique([programId, dayNumber])
+
+  sessions WorkoutSession[]
+}
+
+model UserProgram {
+  id String @id @default(cuid())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String @unique
+
+  program Program @relation(fields: [programId], references: [id])
+  programId String
+
+  currentDay Int @default(1)
+  startedAt DateTime @default(now())
+}
+
+model WorkoutSession {
+  id String @id @default(cuid())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  programWorkout ProgramWorkout @relation(fields: [programWorkoutId], references: [id],  onDelete: Cascade)
+  programWorkoutId String
+
+  dayNumber Int
+  completedAt DateTime @default(now())
+
+  results SetResult[]
+
+  @@unique([userId, programWorkoutId])
+}
+
+model SetResult {
+  id String @id @default(cuid())
+
+  session WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId String
+
+  workoutExercise WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
+  workoutExerciseId String
+
+  setNumber Int
+  reps Int?
+  durationSec Int?
 }
